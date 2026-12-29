@@ -72,12 +72,17 @@ function showOverlay(overlay) {
     }
 }
 
+function isFloodTide() {
+    return Math.cos(state.tidePhase * Math.PI * 2) >= 0;
+}
+
 function spawnSpecimen() {
     const template = SPECIMENS[state.specimenIndex % SPECIMENS.length];
     state.specimenIndex++;
+    const flood = isFloodTide();
     state.activeSpecimens.push({
         ...template,
-        x: -70,
+        x: flood ? -70 : canvas.width + 70,
         y: caliper.scaleY + 115,
         speed: 1.5
     });
@@ -88,6 +93,7 @@ function gameLoop(timestamp) {
 
     // 18-second tide cycle (0..1)
     state.tidePhase = (timestamp % state.tideCycleMs) / state.tideCycleMs;
+    const flood = isFloodTide();
 
     if (timestamp - state.lastSpawnTime > 2600) {
         spawnSpecimen();
@@ -95,9 +101,11 @@ function gameLoop(timestamp) {
     }
 
     state.activeSpecimens.forEach((s) => {
-        s.x += s.speed;
+        s.x += flood ? s.speed : -s.speed;
     });
-    state.activeSpecimens = state.activeSpecimens.filter((s) => s.x < canvas.width + 100);
+    state.activeSpecimens = state.activeSpecimens.filter(
+        (s) => s.x > -110 && s.x < canvas.width + 110
+    );
 
     if (state.feedback.timer > 0) {
         state.feedback.timer--;
@@ -366,6 +374,16 @@ function drawGlassFlume() {
     ctx.fillStyle = "#b8924a";
     ctx.fillRect(0, flumeTop - 3, canvas.width, 3);
     ctx.fillRect(0, flumeTop + flumeHeight, canvas.width, 3);
+
+    // Directional flow arrows (Flood: ->, Ebb: <-)
+    const arrow = isFloodTide() ? "→" : "←";
+    ctx.fillStyle = "rgba(130, 200, 195, 0.45)";
+    ctx.font = "bold 22px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (let x = 80; x < canvas.width; x += 160) {
+        ctx.fillText(arrow, x, flumeTop + flumeHeight / 2);
+    }
 }
 
 function drawSpecimen(specimen) {
@@ -478,7 +496,7 @@ function renderGame() {
 
     // 18s Tide cycle indicator
     const tideSec = (state.tidePhase * 18).toFixed(1);
-    const tideDir = Math.cos(state.tidePhase * Math.PI * 2) >= 0 ? "Rising" : "Falling";
+    const tideDir = isFloodTide() ? "Flood →" : "Ebb ←";
     ctx.fillStyle = "#5ea3a0";
     ctx.font = "14px system-ui, sans-serif";
     ctx.fillText(`Tide: ${tideDir} (${tideSec}s / 18s)`, canvas.width - 24, 46);
