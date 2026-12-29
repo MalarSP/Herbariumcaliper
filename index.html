@@ -12,14 +12,35 @@
     <script src="script.js" defer></script>
 </head>
 <body>
-    <!-- Game Title -->
+    <!-- Game Heading -->
     <header class="game-header">
         <h1>Herbariumcaliper</h1>
     </header>
 
-    <!-- Game Viewport -->
-    <main id="game-container">
-        <canvas id="game-canvas" width="800" height="600"></canvas>
+    <!-- Main Game Layout -->
+    <main class="game-layout">
+        <!-- Game Area -->
+        <section id="game-area" aria-label="Game Area">
+            <div id="game-container">
+                <canvas id="game-canvas" width="800" height="600"></canvas>
+            </div>
+        </section>
+
+        <!-- Information Section -->
+        <aside id="info-section" aria-label="Game Information">
+            <h2>Information</h2>
+            <p class="info-description">
+                Measure and catalog botanical specimens with precision.
+            </p>
+            <div class="info-details">
+                <h3>How to Play</h3>
+                <ul>
+                    <li>Inspect the specimen in the game area.</li>
+                    <li>Use the caliper to take accurate measurements.</li>
+                    <li>Record your findings to complete the collection.</li>
+                </ul>
+            </div>
+        </aside>
     </main>
 </body>
 </html>
