@@ -251,6 +251,12 @@ function renderGame() {
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.fillText(`Level ${state.currentLevel}`, 24, 20);
+
+    // Current aperture measurement
+    const apertureMm = ((caliper.jaw2X - caliper.jaw1X) / caliper.pixelsPerMm).toFixed(2);
+    ctx.fillStyle = "#e6efe6";
+    ctx.textAlign = "right";
+    ctx.fillText(`Aperture: ${apertureMm} mm`, canvas.width - 24, 20);
 }
 
 // === Event Listeners ===
@@ -306,8 +312,20 @@ document.addEventListener("keydown", (event) => {
 
     if (!state.inGame) return;
 
-    const step = 4; // 1 mm per key press
-    if (event.key === "ArrowLeft") {
+    const key = event.key.toLowerCase();
+    const fineStep = 1;    // 0.25 mm
+    const coarseStep = 20; // 5.00 mm
+
+    if (key === "w") {
+        const delta = event.shiftKey ? coarseStep : fineStep;
+        caliper.jaw2X = Math.min(caliper.maxX, caliper.jaw2X + delta);
+        renderGame();
+    } else if (key === "s") {
+        const delta = event.shiftKey ? coarseStep : fineStep;
+        caliper.jaw2X = Math.max(caliper.jaw1X + 8, caliper.jaw2X - delta);
+        renderGame();
+    } else if (event.key === "ArrowLeft") {
+        const step = 4; // 1 mm per key press
         if (event.shiftKey) {
             caliper.jaw1X = Math.max(caliper.minX, caliper.jaw1X - step);
         } else {
@@ -315,6 +333,7 @@ document.addEventListener("keydown", (event) => {
         }
         renderGame();
     } else if (event.key === "ArrowRight") {
+        const step = 4; // 1 mm per key press
         if (event.shiftKey) {
             caliper.jaw1X = Math.min(caliper.jaw2X - 8, caliper.jaw1X + step);
         } else {
