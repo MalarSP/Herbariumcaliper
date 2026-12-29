@@ -77,15 +77,28 @@ function isFloodTide() {
     return Math.cos(state.tidePhase * Math.PI * 2) >= 0;
 }
 
+function getFlumeY(lane) {
+    if (state.currentLevel === 1) {
+        return caliper.scaleY + 115;
+    }
+    return lane === 0 ? caliper.scaleY + 75 : caliper.scaleY + 165;
+}
+
 function spawnSpecimen() {
     const template = SPECIMENS[state.specimenIndex % SPECIMENS.length];
     state.specimenIndex++;
+    const lane = state.currentLevel >= 2 ? state.specimenIndex % 2 : 0;
     const flood = isFloodTide();
+    const dir = lane === 0 ? (flood ? 1 : -1) : (flood ? -1 : 1);
+    const y = getFlumeY(lane);
+
     state.activeSpecimens.push({
         ...template,
-        x: flood ? -70 : canvas.width + 70,
-        y: caliper.scaleY + 115,
-        speed: 1.5
+        lane,
+        x: dir > 0 ? -70 : canvas.width + 70,
+        y,
+        targetY: y,
+        speed: lane === 0 ? 1.5 : 1.8
     });
 }
 
@@ -101,9 +114,17 @@ function gameLoop(timestamp) {
         state.lastSpawnTime = timestamp;
     }
 
-    // Synchronize specimen movement with tide direction and velocity
+    // Synchronize specimen movement with tide direction and independent lane movement
     state.activeSpecimens.forEach((s) => {
-        s.x += s.speed * tideVelocity;
+        const laneVelocity = s.lane === 0 ? tideVelocity : -tideVelocity;
+        s.x += s.speed * laneVelocity;
+
+        // Occasional lane switching in Wing B (Level 2+)
+        if (state.currentLevel >= 2 && Math.random() < 0.004) {
+            s.lane = s.lane === 0 ? 1 : 0;
+            s.targetY = getFlumeY(s.lane);
+        }
+        s.y += (s.targetY - s.y) * 0.08;
     });
     state.activeSpecimens = state.activeSpecimens.filter(
         (s) => s.x > -110 && s.x < canvas.width + 110
@@ -366,9 +387,8 @@ function drawMeasurementReadout() {
     ctx.fillText(`${mm} mm`, midX, lineY - 21);
 }
 
-function drawGlassFlume() {
-    const flumeTop = caliper.scaleY + 65;
-    const flumeHeight = 100;
+function drawSingleFlume(centerY, flumeHeight, arrow) {
+    const flumeTop = centerY - flumeHeight / 2;
 
     // Glass channel
     ctx.fillStyle = "rgba(45, 95, 92, 0.28)";
@@ -379,14 +399,23 @@ function drawGlassFlume() {
     ctx.fillRect(0, flumeTop - 3, canvas.width, 3);
     ctx.fillRect(0, flumeTop + flumeHeight, canvas.width, 3);
 
-    // Directional flow arrows (Flood: ->, Ebb: <-)
-    const arrow = isFloodTide() ? "→" : "←";
+    // Directional flow arrows
     ctx.fillStyle = "rgba(130, 200, 195, 0.45)";
     ctx.font = "bold 22px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     for (let x = 80; x < canvas.width; x += 160) {
-        ctx.fillText(arrow, x, flumeTop + flumeHeight / 2);
+        ctx.fillText(arrow, x, centerY);
+    }
+}
+
+function drawGlassFlume() {
+    const flood = isFloodTide();
+    if (state.currentLevel === 1) {
+        drawSingleFlume(getFlumeY(0), 100, flood ? "→" : "←");
+    } else {
+        drawSingleFlume(getFlumeY(0), 76, flood ? "→" : "←");
+        drawSingleFlume(getFlumeY(1), 76, flood ? "←" : "→");
     }
 }
 
