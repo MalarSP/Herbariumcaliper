@@ -28,6 +28,8 @@ const state = {
     sortedCount: 0,
     targetSpecimens: 10,
     toleranceMm: 1.0,
+    graceSpecimens: 3,
+    sporeContamination: false,
     tideCycleMs: 18000,
     tidePhase: 0,
     feedback: { text: "", color: "#a8d5a2", timer: 0 }
@@ -131,6 +133,9 @@ function checkMeasurement() {
     if (diff <= state.toleranceMm) {
         state.score += 10;
         state.sortedCount += 1;
+        if (state.sortedCount >= state.graceSpecimens) {
+            state.sporeContamination = true;
+        }
         state.activeSpecimens = state.activeSpecimens.filter((s) => s !== closest);
         state.feedback = {
             text: state.sortedCount >= state.targetSpecimens
@@ -155,6 +160,7 @@ function startGame(level = state.currentLevel) {
     state.toleranceMm = 1.0;
     state.sortedCount = 0;
     state.score = 0;
+    state.sporeContamination = false;
     state.inGame = true;
     state.activeSpecimens = [];
     state.lastSpawnTime = performance.now();
@@ -476,6 +482,16 @@ function renderGame() {
     ctx.fillStyle = "#5ea3a0";
     ctx.font = "14px system-ui, sans-serif";
     ctx.fillText(`Tide: ${tideDir} (${tideSec}s / 18s)`, canvas.width - 24, 46);
+
+    // Grace calibration / Spore contamination status
+    ctx.textAlign = "left";
+    if (!state.sporeContamination) {
+        ctx.fillStyle = "#a8d5a2";
+        ctx.fillText(`Calibration Grace: ${state.sortedCount}/${state.graceSpecimens} (No Spores)`, 20, 46);
+    } else {
+        ctx.fillStyle = "#e0b36b";
+        ctx.fillText("Spore Contamination Active", 20, 46);
+    }
 
     // Feedback banner
     if (state.feedback.timer > 0) {
