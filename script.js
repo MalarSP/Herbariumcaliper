@@ -22,7 +22,10 @@ const state = {
     inGame: false,
     activeSpecimens: [],
     lastSpawnTime: 0,
-    animationId: null
+    animationId: null,
+    score: 0,
+    toleranceMm: 2.0,
+    feedback: { text: "", color: "#a8d5a2", timer: 0 }
 };
 
 const SPECIMENS = [
@@ -86,8 +89,52 @@ function gameLoop(timestamp) {
     });
     state.activeSpecimens = state.activeSpecimens.filter((s) => s.x < canvas.width + 100);
 
+    if (state.feedback.timer > 0) {
+        state.feedback.timer--;
+    }
+
     renderGame();
     state.animationId = requestAnimationFrame(gameLoop);
+}
+
+function checkMeasurement() {
+    if (state.activeSpecimens.length === 0) return;
+
+    const caliperCenter = (caliper.jaw1X + caliper.jaw2X) / 2;
+    let closest = null;
+    let minDist = Infinity;
+
+    state.activeSpecimens.forEach((s) => {
+        const d = Math.abs(s.x - caliperCenter);
+        if (d < minDist) {
+            minDist = d;
+            closest = s;
+        }
+    });
+
+    if (!closest || minDist > 120) {
+        state.feedback = { text: "Align specimen between jaws!", color: "#d4af63", timer: 90 };
+        return;
+    }
+
+    const apertureMm = (caliper.jaw2X - caliper.jaw1X) / caliper.pixelsPerMm;
+    const diff = Math.abs(apertureMm - closest.targetMm);
+
+    if (diff <= state.toleranceMm) {
+        state.score += 10;
+        state.activeSpecimens = state.activeSpecimens.filter((s) => s !== closest);
+        state.feedback = {
+            text: `Accurate! ${closest.name}: ${apertureMm.toFixed(2)} mm (+10 pts)`,
+            color: "#7be088",
+            timer: 100
+        };
+    } else {
+        state.feedback = {
+            text: `Off by ${diff.toFixed(2)} mm (Target: ${closest.targetMm} ±${state.toleranceMm} mm)`,
+            color: "#e07b7b",
+            timer: 100
+        };
+    }
 }
 
 function startGame(level = state.currentLevel) {
@@ -393,18 +440,26 @@ function renderGame() {
     drawCaliperJaw(caliper.jaw2X, false);
     drawMeasurementReadout();
 
-    // Level label
+    // Level & Score label
     ctx.fillStyle = "#d4af63";
     ctx.font = "bold 18px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(`Level ${state.currentLevel}`, 24, 20);
+    ctx.fillText(`Level ${state.currentLevel}  |  Score: ${state.score}`, 24, 20);
 
-    // Current aperture measurement
+    // Current aperture & tolerance
     const apertureMm = ((caliper.jaw2X - caliper.jaw1X) / caliper.pixelsPerMm).toFixed(2);
     ctx.fillStyle = "#e6efe6";
     ctx.textAlign = "right";
-    ctx.fillText(`Aperture: ${apertureMm} mm`, canvas.width - 24, 20);
+    ctx.fillText(`Aperture: ${apertureMm} mm (±${state.toleranceMm} mm)`, canvas.width - 24, 20);
+
+    // Feedback banner
+    if (state.feedback.timer > 0) {
+        ctx.fillStyle = state.feedback.color;
+        ctx.font = "bold 16px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(state.feedback.text, canvas.width / 2, 54);
+    }
 }
 
 // === Event Listeners ===
@@ -464,7 +519,10 @@ document.addEventListener("keydown", (event) => {
     const fineStep = 1;    // 0.25 mm
     const coarseStep = 20; // 5.00 mm
 
-    if (key === "w") {
+    if (key === " " || key === "enter") {
+        event.preventDefault();
+        checkMeasurement();
+    } else if (key === "w") {
         const delta = event.shiftKey ? coarseStep : fineStep;
         caliper.jaw2X = Math.min(caliper.maxX, caliper.jaw2X + delta);
         renderGame();
