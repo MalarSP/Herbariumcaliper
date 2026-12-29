@@ -18,13 +18,18 @@ const levelButtons = document.querySelectorAll(".level-btn");
 const state = {
     soundEnabled: true,
     currentLevel: 1,
+    wingName: "Conservatory Wing A",
     specimenIndex: 0,
     inGame: false,
     activeSpecimens: [],
     lastSpawnTime: 0,
     animationId: null,
     score: 0,
-    toleranceMm: 2.0,
+    sortedCount: 0,
+    targetSpecimens: 10,
+    toleranceMm: 1.0,
+    tideCycleMs: 18000,
+    tidePhase: 0,
     feedback: { text: "", color: "#a8d5a2", timer: 0 }
 };
 
@@ -79,6 +84,9 @@ function spawnSpecimen() {
 function gameLoop(timestamp) {
     if (!state.inGame) return;
 
+    // 18-second tide cycle (0..1)
+    state.tidePhase = (timestamp % state.tideCycleMs) / state.tideCycleMs;
+
     if (timestamp - state.lastSpawnTime > 2600) {
         spawnSpecimen();
         state.lastSpawnTime = timestamp;
@@ -122,11 +130,14 @@ function checkMeasurement() {
 
     if (diff <= state.toleranceMm) {
         state.score += 10;
+        state.sortedCount += 1;
         state.activeSpecimens = state.activeSpecimens.filter((s) => s !== closest);
         state.feedback = {
-            text: `Correct! Sorted ${closest.name}: ${apertureMm.toFixed(2)} mm (+10 pts)`,
+            text: state.sortedCount >= state.targetSpecimens
+                ? `${state.wingName} Complete! Final Score: ${state.score}`
+                : `Correct! Sorted ${closest.name}: ${apertureMm.toFixed(2)} mm (+10 pts)`,
             color: "#7be088",
-            timer: 100
+            timer: 110
         };
     } else {
         state.feedback = {
@@ -139,6 +150,11 @@ function checkMeasurement() {
 
 function startGame(level = state.currentLevel) {
     state.currentLevel = level;
+    state.wingName = level === 1 ? "Conservatory Wing A" : `Conservatory Wing ${String.fromCharCode(64 + level)}`;
+    state.targetSpecimens = 10;
+    state.toleranceMm = 1.0;
+    state.sortedCount = 0;
+    state.score = 0;
     state.inGame = true;
     state.activeSpecimens = [];
     state.lastSpawnTime = performance.now();
@@ -183,13 +199,14 @@ function drawConservatoryGlass() {
 }
 
 function drawWaterBasin() {
-    const waterY = canvas.height - 90;
+    const tideOffset = Math.sin(state.tidePhase * Math.PI * 2) * 14;
+    const waterY = canvas.height - 90 - tideOffset;
     const waterGrad = ctx.createLinearGradient(0, waterY, 0, canvas.height);
     waterGrad.addColorStop(0, "#245452");
     waterGrad.addColorStop(1, "#132e2d");
 
     ctx.fillStyle = waterGrad;
-    ctx.fillRect(0, waterY, canvas.width, 90);
+    ctx.fillRect(0, waterY, canvas.width, canvas.height - waterY);
 
     // Brass rim
     ctx.fillStyle = "#b8924a";
@@ -440,18 +457,25 @@ function renderGame() {
     drawCaliperJaw(caliper.jaw2X, false);
     drawMeasurementReadout();
 
-    // Level & Score label
+    // Wing, Sorted Count & Score label
     ctx.fillStyle = "#d4af63";
-    ctx.font = "bold 18px system-ui, sans-serif";
+    ctx.font = "bold 17px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(`Level ${state.currentLevel}  |  Score: ${state.score}`, 24, 20);
+    ctx.fillText(`${state.wingName}  |  ${state.sortedCount}/${state.targetSpecimens}  |  Score: ${state.score}`, 20, 20);
 
     // Current aperture & tolerance
     const apertureMm = ((caliper.jaw2X - caliper.jaw1X) / caliper.pixelsPerMm).toFixed(2);
     ctx.fillStyle = "#e6efe6";
     ctx.textAlign = "right";
     ctx.fillText(`Aperture: ${apertureMm} mm (±${state.toleranceMm} mm)`, canvas.width - 24, 20);
+
+    // 18s Tide cycle indicator
+    const tideSec = (state.tidePhase * 18).toFixed(1);
+    const tideDir = Math.cos(state.tidePhase * Math.PI * 2) >= 0 ? "Rising" : "Falling";
+    ctx.fillStyle = "#5ea3a0";
+    ctx.font = "14px system-ui, sans-serif";
+    ctx.fillText(`Tide: ${tideDir} (${tideSec}s / 18s)`, canvas.width - 24, 46);
 
     // Feedback banner
     if (state.feedback.timer > 0) {
