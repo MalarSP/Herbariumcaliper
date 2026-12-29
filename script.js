@@ -31,6 +31,7 @@ const state = {
     graceSpecimens: 3,
     sporeContamination: false,
     tideCycleMs: 18000,
+    tideStartTime: 0,
     tidePhase: 0,
     feedback: { text: "", color: "#a8d5a2", timer: 0 }
 };
@@ -91,17 +92,18 @@ function spawnSpecimen() {
 function gameLoop(timestamp) {
     if (!state.inGame) return;
 
-    // 18-second tide cycle (0..1)
-    state.tidePhase = (timestamp % state.tideCycleMs) / state.tideCycleMs;
-    const flood = isFloodTide();
+    // 18-second tide cycle (0..1) synchronized from level start
+    state.tidePhase = ((timestamp - state.tideStartTime) % state.tideCycleMs) / state.tideCycleMs;
+    const tideVelocity = Math.cos(state.tidePhase * Math.PI * 2);
 
     if (timestamp - state.lastSpawnTime > 2600) {
         spawnSpecimen();
         state.lastSpawnTime = timestamp;
     }
 
+    // Synchronize specimen movement with tide direction and velocity
     state.activeSpecimens.forEach((s) => {
-        s.x += flood ? s.speed : -s.speed;
+        s.x += s.speed * tideVelocity;
     });
     state.activeSpecimens = state.activeSpecimens.filter(
         (s) => s.x > -110 && s.x < canvas.width + 110
@@ -171,7 +173,9 @@ function startGame(level = state.currentLevel) {
     state.sporeContamination = false;
     state.inGame = true;
     state.activeSpecimens = [];
-    state.lastSpawnTime = performance.now();
+    state.tideStartTime = performance.now();
+    state.tidePhase = 0;
+    state.lastSpawnTime = state.tideStartTime;
     spawnSpecimen();
     showOverlay(null);
 
