@@ -105,11 +105,15 @@ function pauseGame() {
     if (state.gameStatus !== "playing") return;
     state.gameStatus = "paused";
     state.inGame = false;
+    state.pauseStartTime = performance.now();
     showOverlay(pausePanel);
 }
 
 function resumeGame() {
     if (state.gameStatus !== "paused") return;
+    const pausedDuration = performance.now() - (state.pauseStartTime || performance.now());
+    state.tideStartTime += pausedDuration;
+    state.lastSpawnTime += pausedDuration;
     state.gameStatus = "playing";
     state.inGame = true;
     showOverlay(null);
@@ -264,6 +268,7 @@ function startGame(level = state.currentLevel) {
     state.correctCount = 0;
     state.incorrectCount = 0;
     state.score = 0;
+    state.feedback = { text: "", color: "#a8d5a2", timer: 0 };
     state.sporeContamination = level >= 2;
     state.gameStatus = "playing";
     state.inGame = true;
