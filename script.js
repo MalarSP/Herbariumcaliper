@@ -14,6 +14,26 @@ const btnInstructionsBack = document.getElementById("btn-instructions-back");
 const btnLevelsBack = document.getElementById("btn-levels-back");
 const levelButtons = document.querySelectorAll(".level-btn");
 
+const pausePanel = document.getElementById("pause-panel");
+const levelCompletePanel = document.getElementById("level-complete-panel");
+const victoryPanel = document.getElementById("victory-panel");
+const gameoverPanel = document.getElementById("gameover-panel");
+
+const levelCompleteStats = document.getElementById("level-complete-stats");
+const victoryStats = document.getElementById("victory-stats");
+const gameoverStats = document.getElementById("gameover-stats");
+
+const btnResume = document.getElementById("btn-resume");
+const btnPauseRestart = document.getElementById("btn-pause-restart");
+const btnPauseMenu = document.getElementById("btn-pause-menu");
+const btnNextLevel = document.getElementById("btn-next-level");
+const btnCompleteRestart = document.getElementById("btn-complete-restart");
+const btnCompleteMenu = document.getElementById("btn-complete-menu");
+const btnVictoryRestart = document.getElementById("btn-victory-restart");
+const btnVictoryMenu = document.getElementById("btn-victory-menu");
+const btnGameoverRestart = document.getElementById("btn-gameover-restart");
+const btnGameoverMenu = document.getElementById("btn-gameover-menu");
+
 // === Game State & Configuration ===
 const state = {
     soundEnabled: true,
@@ -21,6 +41,8 @@ const state = {
     wingName: "Conservatory Wing A",
     specimenIndex: 0,
     inGame: false,
+    gameStatus: "menu", // menu | playing | paused | level_complete | victory | gameover
+    maxIncorrect: 5,
     activeSpecimens: [],
     lastSpawnTime: 0,
     animationId: null,
@@ -69,10 +91,36 @@ function showOverlay(overlay) {
     mainMenu.classList.add("hidden");
     instructionsPanel.classList.add("hidden");
     levelSelectPanel.classList.add("hidden");
+    pausePanel.classList.add("hidden");
+    levelCompletePanel.classList.add("hidden");
+    victoryPanel.classList.add("hidden");
+    gameoverPanel.classList.add("hidden");
 
     if (overlay) {
         overlay.classList.remove("hidden");
     }
+}
+
+function pauseGame() {
+    if (state.gameStatus !== "playing") return;
+    state.gameStatus = "paused";
+    state.inGame = false;
+    showOverlay(pausePanel);
+}
+
+function resumeGame() {
+    if (state.gameStatus !== "paused") return;
+    state.gameStatus = "playing";
+    state.inGame = true;
+    showOverlay(null);
+    state.animationId = requestAnimationFrame(gameLoop);
+}
+
+function returnToMenu() {
+    state.gameStatus = "menu";
+    state.inGame = false;
+    if (state.animationId) cancelAnimationFrame(state.animationId);
+    showOverlay(mainMenu);
 }
 
 function isFloodTide() {
@@ -172,12 +220,23 @@ function checkMeasurement() {
         }
         state.activeSpecimens = state.activeSpecimens.filter((s) => s !== closest);
         state.feedback = {
-            text: state.sortedCount >= state.targetSpecimens
-                ? `${state.wingName} Complete! Final Score: ${state.score}`
-                : `Correct! Sorted ${closest.name}: ${apertureMm.toFixed(2)} mm (+10 pts)`,
+            text: `Correct! Sorted ${closest.name}: ${apertureMm.toFixed(2)} mm (+10 pts)`,
             color: "#7be088",
             timer: 110
         };
+
+        if (state.sortedCount >= state.targetSpecimens) {
+            state.inGame = false;
+            if (state.currentLevel >= 3) {
+                state.gameStatus = "victory";
+                victoryStats.textContent = `All wings complete! Final Score: ${state.score}`;
+                showOverlay(victoryPanel);
+            } else {
+                state.gameStatus = "level_complete";
+                levelCompleteStats.textContent = `${state.wingName} complete! Score: ${state.score}`;
+                showOverlay(levelCompletePanel);
+            }
+        }
     } else {
         state.incorrectCount += 1;
         state.feedback = {
@@ -185,6 +244,13 @@ function checkMeasurement() {
             color: "#e07b7b",
             timer: 100
         };
+
+        if (state.incorrectCount >= state.maxIncorrect) {
+            state.inGame = false;
+            state.gameStatus = "gameover";
+            gameoverStats.textContent = `Too many incorrect sorts (${state.incorrectCount}/${state.maxIncorrect}). Score: ${state.score}`;
+            showOverlay(gameoverPanel);
+        }
     }
 }
 
@@ -199,6 +265,7 @@ function startGame(level = state.currentLevel) {
     state.incorrectCount = 0;
     state.score = 0;
     state.sporeContamination = level >= 2;
+    state.gameStatus = "playing";
     state.inGame = true;
     state.activeSpecimens = [];
     state.tideStartTime = performance.now();
@@ -597,6 +664,20 @@ btnSound.addEventListener("click", toggleSound);
 btnInstructionsBack.addEventListener("click", () => showOverlay(mainMenu));
 btnLevelsBack.addEventListener("click", () => showOverlay(mainMenu));
 
+btnResume.addEventListener("click", resumeGame);
+btnPauseRestart.addEventListener("click", () => startGame(state.currentLevel));
+btnPauseMenu.addEventListener("click", returnToMenu);
+
+btnNextLevel.addEventListener("click", () => startGame(state.currentLevel + 1));
+btnCompleteRestart.addEventListener("click", () => startGame(state.currentLevel));
+btnCompleteMenu.addEventListener("click", returnToMenu);
+
+btnVictoryRestart.addEventListener("click", () => startGame(1));
+btnVictoryMenu.addEventListener("click", returnToMenu);
+
+btnGameoverRestart.addEventListener("click", () => startGame(state.currentLevel));
+btnGameoverMenu.addEventListener("click", returnToMenu);
+
 // === Caliper Controls ===
 function getCanvasX(event) {
     const rect = canvas.getBoundingClientRect();
@@ -635,9 +716,12 @@ window.addEventListener("pointerup", () => {
 });
 
 document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-        state.inGame = false;
-        showOverlay(mainMenu);
+    if (event.key === "Escape" || event.key.toLowerCase() === "p") {
+        if (state.gameStatus === "playing") {
+            pauseGame();
+        } else if (state.gameStatus === "paused") {
+            resumeGame();
+        }
         return;
     }
 

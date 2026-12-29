@@ -59,6 +59,47 @@
                     </div>
                     <button id="btn-levels-back" class="menu-btn" type="button">Back</button>
                 </div>
+
+                <!-- Paused Screen -->
+                <div id="pause-panel" class="menu-overlay hidden">
+                    <h2 class="menu-title">Paused</h2>
+                    <div class="menu-buttons">
+                        <button id="btn-resume" class="menu-btn primary" type="button">Continue</button>
+                        <button id="btn-pause-restart" class="menu-btn" type="button">Restart</button>
+                        <button id="btn-pause-menu" class="menu-btn" type="button">Main Menu</button>
+                    </div>
+                </div>
+
+                <!-- Level Complete Screen -->
+                <div id="level-complete-panel" class="menu-overlay hidden">
+                    <h2 class="menu-title">Level Complete!</h2>
+                    <p id="level-complete-stats" class="instructions-content"></p>
+                    <div class="menu-buttons">
+                        <button id="btn-next-level" class="menu-btn primary" type="button">Continue</button>
+                        <button id="btn-complete-restart" class="menu-btn" type="button">Restart</button>
+                        <button id="btn-complete-menu" class="menu-btn" type="button">Main Menu</button>
+                    </div>
+                </div>
+
+                <!-- Victory Screen -->
+                <div id="victory-panel" class="menu-overlay hidden">
+                    <h2 class="menu-title">Victory!</h2>
+                    <p id="victory-stats" class="instructions-content"></p>
+                    <div class="menu-buttons">
+                        <button id="btn-victory-restart" class="menu-btn primary" type="button">Restart</button>
+                        <button id="btn-victory-menu" class="menu-btn" type="button">Main Menu</button>
+                    </div>
+                </div>
+
+                <!-- Game Over Screen -->
+                <div id="gameover-panel" class="menu-overlay hidden">
+                    <h2 class="menu-title">Game Over</h2>
+                    <p id="gameover-stats" class="instructions-content"></p>
+                    <div class="menu-buttons">
+                        <button id="btn-gameover-restart" class="menu-btn primary" type="button">Restart</button>
+                        <button id="btn-gameover-menu" class="menu-btn" type="button">Main Menu</button>
+                    </div>
+                </div>
             </div>
         </section>
 
