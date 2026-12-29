@@ -17,7 +17,19 @@ const levelButtons = document.querySelectorAll(".level-btn");
 // === Game State & Configuration ===
 const state = {
     soundEnabled: true,
-    currentLevel: 1
+    currentLevel: 1,
+    inGame: false
+};
+
+const caliper = {
+    jaw1X: 260,
+    jaw2X: 460,
+    minX: 140,
+    maxX: 660,
+    scaleY: 150,
+    jawHeight: 210,
+    pixelsPerMm: 4,
+    dragging: null
 };
 
 const CONFIG = {
@@ -39,9 +51,9 @@ function showOverlay(overlay) {
 
 function startGame(level = state.currentLevel) {
     state.currentLevel = level;
+    state.inGame = true;
     showOverlay(null);
-    drawBackground();
-    drawLevelPlaceholder();
+    renderGame();
 }
 
 function toggleSound() {
@@ -127,12 +139,118 @@ function drawBackground() {
     drawWaterBasin();
 }
 
-function drawLevelPlaceholder() {
-    ctx.fillStyle = CONFIG.textColor;
-    ctx.font = "24px system-ui, sans-serif";
+function drawMillimeterScale() {
+    const startX = caliper.minX;
+    const endX = caliper.maxX;
+    const y = caliper.scaleY;
+
+    // Brass ruler bar
+    ctx.fillStyle = "#8a6d36";
+    ctx.fillRect(startX - 20, y - 28, endX - startX + 40, 28);
+    ctx.strokeStyle = "#d4af63";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(startX - 20, y - 28, endX - startX + 40, 28);
+
+    // Millimeter ticks
+    const totalMm = Math.floor((endX - startX) / caliper.pixelsPerMm);
+    ctx.fillStyle = "#111812";
+    ctx.strokeStyle = "#111812";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+
+    for (let mm = 0; mm <= totalMm; mm++) {
+        const x = startX + mm * caliper.pixelsPerMm;
+        const isMajor = mm % 10 === 0;
+        const isMid = mm % 5 === 0;
+        const tickHeight = isMajor ? 14 : isMid ? 10 : 6;
+
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x, y - tickHeight);
+        ctx.stroke();
+
+        if (isMajor) {
+            ctx.fillText(`${mm}`, x, y - 26);
+        }
+    }
+}
+
+function drawCaliperJaw(x, isLeft) {
+    const y = caliper.scaleY;
+    const h = caliper.jawHeight;
+    const dir = isLeft ? -1 : 1;
+
+    // Jaw body
+    ctx.fillStyle = "#c9a456";
+    ctx.strokeStyle = "#5c461c";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + dir * 24, y);
+    ctx.lineTo(x + dir * 24, y + h - 40);
+    ctx.lineTo(x, y + h);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Grip ridges
+    ctx.strokeStyle = "#7a5e2b";
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+        const gy = y + 30 + i * 10;
+        ctx.beginPath();
+        ctx.moveTo(x + dir * 6, gy);
+        ctx.lineTo(x + dir * 18, gy);
+        ctx.stroke();
+    }
+}
+
+function drawMeasurementReadout() {
+    const leftX = Math.min(caliper.jaw1X, caliper.jaw2X);
+    const rightX = Math.max(caliper.jaw1X, caliper.jaw2X);
+    const mm = ((rightX - leftX) / caliper.pixelsPerMm).toFixed(1);
+
+    // Measurement span line
+    const lineY = caliper.scaleY + caliper.jawHeight - 20;
+    ctx.strokeStyle = "#5ea3a0";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(leftX, lineY);
+    ctx.lineTo(rightX, lineY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Readout badge
+    const midX = (leftX + rightX) / 2;
+    ctx.fillStyle = "#16241a";
+    ctx.strokeStyle = "#d4af63";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(midX - 48, lineY - 34, 96, 26);
+    ctx.strokeRect(midX - 48, lineY - 34, 96, 26);
+
+    ctx.fillStyle = "#e6efe6";
+    ctx.font = "bold 14px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(`Level ${state.currentLevel} - Ready`, canvas.width / 2, canvas.height / 2);
+    ctx.fillText(`${mm} mm`, midX, lineY - 21);
+}
+
+function renderGame() {
+    drawBackground();
+    drawMillimeterScale();
+    drawCaliperJaw(caliper.jaw1X, true);
+    drawCaliperJaw(caliper.jaw2X, false);
+    drawMeasurementReadout();
+
+    // Level label
+    ctx.fillStyle = "#d4af63";
+    ctx.font = "bold 18px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(`Level ${state.currentLevel}`, 24, 20);
 }
 
 // === Event Listeners ===
@@ -144,9 +262,65 @@ btnSound.addEventListener("click", toggleSound);
 btnInstructionsBack.addEventListener("click", () => showOverlay(mainMenu));
 btnLevelsBack.addEventListener("click", () => showOverlay(mainMenu));
 
+// === Caliper Controls ===
+function getCanvasX(event) {
+    const rect = canvas.getBoundingClientRect();
+    return ((event.clientX - rect.left) / rect.width) * canvas.width;
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+    if (!state.inGame) return;
+    const x = getCanvasX(event);
+    const dist1 = Math.abs(x - caliper.jaw1X);
+    const dist2 = Math.abs(x - caliper.jaw2X);
+
+    if (dist1 < 30 && dist1 <= dist2) {
+        caliper.dragging = "jaw1";
+    } else if (dist2 < 30) {
+        caliper.dragging = "jaw2";
+    }
+});
+
+canvas.addEventListener("pointermove", (event) => {
+    if (!state.inGame || !caliper.dragging) return;
+    const x = Math.max(caliper.minX, Math.min(caliper.maxX, getCanvasX(event)));
+
+    if (caliper.dragging === "jaw1") {
+        caliper.jaw1X = Math.min(x, caliper.jaw2X - 8);
+    } else {
+        caliper.jaw2X = Math.max(x, caliper.jaw1X + 8);
+    }
+    renderGame();
+});
+
+window.addEventListener("pointerup", () => {
+    caliper.dragging = null;
+});
+
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
+        state.inGame = false;
         showOverlay(mainMenu);
+        return;
+    }
+
+    if (!state.inGame) return;
+
+    const step = 4; // 1 mm per key press
+    if (event.key === "ArrowLeft") {
+        if (event.shiftKey) {
+            caliper.jaw1X = Math.max(caliper.minX, caliper.jaw1X - step);
+        } else {
+            caliper.jaw2X = Math.max(caliper.jaw1X + 8, caliper.jaw2X - step);
+        }
+        renderGame();
+    } else if (event.key === "ArrowRight") {
+        if (event.shiftKey) {
+            caliper.jaw1X = Math.min(caliper.jaw2X - 8, caliper.jaw1X + step);
+        } else {
+            caliper.jaw2X = Math.min(caliper.maxX, caliper.jaw2X + step);
+        }
+        renderGame();
     }
 });
 
