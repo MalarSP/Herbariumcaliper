@@ -144,11 +144,22 @@ body {
     background-color: #4c8252;
 }
 
-.panel-text {
-    max-width: 420px;
+.instructions-content {
+    max-width: 440px;
+    text-align: left;
     font-size: 0.95rem;
     line-height: 1.5;
     color: #cfe0cf;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.instructions-content ul {
+    padding-left: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
 }
 
 /* === Information Section === */

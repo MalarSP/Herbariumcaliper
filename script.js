@@ -64,13 +64,19 @@ function drawLevelPlaceholder() {
 }
 
 // === Event Listeners ===
-btnStart.addEventListener("click", () => startGame(state.currentLevel));
+btnStart.addEventListener("click", () => startGame(1));
 btnInstructions.addEventListener("click", () => showOverlay(instructionsPanel));
 btnLevels.addEventListener("click", () => showOverlay(levelSelectPanel));
 btnSound.addEventListener("click", toggleSound);
 
 btnInstructionsBack.addEventListener("click", () => showOverlay(mainMenu));
 btnLevelsBack.addEventListener("click", () => showOverlay(mainMenu));
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+        showOverlay(mainMenu);
+    }
+});
 
 levelButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
