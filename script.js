@@ -187,11 +187,12 @@ function checkMeasurement() {
 function startGame(level = state.currentLevel) {
     state.currentLevel = level;
     state.wingName = level === 1 ? "Conservatory Wing A" : `Conservatory Wing ${String.fromCharCode(64 + level)}`;
-    state.targetSpecimens = 10;
-    state.toleranceMm = 1.0;
+    state.targetSpecimens = level === 2 ? 16 : 10;
+    state.toleranceMm = level === 2 ? 0.5 : 1.0;
+    state.tideCycleMs = level === 2 ? 12500 : 18000;
     state.sortedCount = 0;
     state.score = 0;
-    state.sporeContamination = false;
+    state.sporeContamination = level >= 2;
     state.inGame = true;
     state.activeSpecimens = [];
     state.tideStartTime = performance.now();
@@ -505,10 +506,26 @@ function drawSpecimen(specimen) {
     ctx.fillText(`${specimen.name} (${specimen.targetMm} mm)`, centerX, centerY + 52);
 }
 
+function drawSporeContamination() {
+    if (!state.sporeContamination) return;
+
+    const t = performance.now() * 0.001;
+    ctx.fillStyle = "rgba(224, 179, 107, 0.55)";
+    for (let i = 0; i < 18; i++) {
+        const x = ((i * 73 + t * (28 + (i % 4) * 8)) % (canvas.width + 40)) - 20;
+        const y = 90 + ((i * 47 + Math.sin(t * 2 + i) * 25) % (canvas.height - 180));
+        const r = 2 + (i % 3);
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+    }
+}
+
 function renderGame() {
     drawBackground();
     drawGlassFlume();
     state.activeSpecimens.forEach(drawSpecimen);
+    drawSporeContamination();
     drawMillimeterScale();
     drawCaliperJaw(caliper.jaw1X, true);
     drawCaliperJaw(caliper.jaw2X, false);
@@ -527,12 +544,13 @@ function renderGame() {
     ctx.textAlign = "right";
     ctx.fillText(`Aperture: ${apertureMm} mm (±${state.toleranceMm} mm)`, canvas.width - 24, 20);
 
-    // 18s Tide cycle indicator
-    const tideSec = (state.tidePhase * 18).toFixed(1);
+    // Tide cycle indicator
+    const cycleSec = (state.tideCycleMs / 1000).toFixed(1).replace(/\.0$/, "");
+    const tideSec = (state.tidePhase * (state.tideCycleMs / 1000)).toFixed(1);
     const tideDir = isFloodTide() ? "Flood →" : "Ebb ←";
     ctx.fillStyle = "#5ea3a0";
     ctx.font = "14px system-ui, sans-serif";
-    ctx.fillText(`Tide: ${tideDir} (${tideSec}s / 18s)`, canvas.width - 24, 46);
+    ctx.fillText(`Tide: ${tideDir} (${tideSec}s / ${cycleSec}s)`, canvas.width - 24, 46);
 
     // Grace calibration / Spore contamination status
     ctx.textAlign = "left";
