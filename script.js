@@ -18,8 +18,18 @@ const levelButtons = document.querySelectorAll(".level-btn");
 const state = {
     soundEnabled: true,
     currentLevel: 1,
+    specimenIndex: 0,
     inGame: false
 };
+
+const SPECIMENS = [
+    { name: "Adiantum", targetMm: 24.5, color: "#4da668", shape: "fern" },
+    { name: "Acer", targetMm: 52.0, color: "#c95b3c", shape: "maple" },
+    { name: "Ginkgo", targetMm: 38.5, color: "#d4b44a", shape: "fan" },
+    { name: "Paphiopedilum", targetMm: 45.0, color: "#b36b9e", shape: "orchid" },
+    { name: "Cerrus", targetMm: 61.5, color: "#3b7a57", shape: "oak" },
+    { name: "Nelumbo", targetMm: 74.0, color: "#e08da8", shape: "lotus" }
+];
 
 const caliper = {
     jaw1X: 260,
@@ -238,19 +248,95 @@ function drawMeasurementReadout() {
     ctx.fillText(`${mm} mm`, midX, lineY - 21);
 }
 
+function drawSpecimen(specimen) {
+    const centerX = (caliper.jaw1X + caliper.jaw2X) / 2;
+    const centerY = caliper.scaleY + 115;
+    const widthPx = specimen.targetMm * caliper.pixelsPerMm;
+    const halfW = widthPx / 2;
+
+    ctx.save();
+    ctx.translate(centerX, centerY);
+    ctx.fillStyle = specimen.color;
+    ctx.strokeStyle = "#111812";
+    ctx.lineWidth = 2;
+
+    if (specimen.shape === "fern") {
+        // Adiantum: delicate fan pinnae
+        for (let i = -2; i <= 2; i++) {
+            ctx.beginPath();
+            ctx.ellipse(i * (halfW * 0.35), -Math.abs(i) * 4, halfW * 0.25, 22, i * 0.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+    } else if (specimen.shape === "maple") {
+        // Acer: 5-lobed palmate leaf
+        ctx.beginPath();
+        ctx.moveTo(0, 35);
+        ctx.lineTo(-halfW, -5);
+        ctx.lineTo(-halfW * 0.45, -15);
+        ctx.lineTo(-halfW * 0.6, -45);
+        ctx.lineTo(0, -25);
+        ctx.lineTo(halfW * 0.6, -45);
+        ctx.lineTo(halfW * 0.45, -15);
+        ctx.lineTo(halfW, -5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    } else if (specimen.shape === "fan") {
+        // Ginkgo: bilobed fan leaf
+        ctx.beginPath();
+        ctx.moveTo(0, 38);
+        ctx.lineTo(-halfW, -20);
+        ctx.quadraticCurveTo(-halfW * 0.4, -45, 0, -18);
+        ctx.quadraticCurveTo(halfW * 0.4, -45, halfW, -20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+    } else if (specimen.shape === "orchid") {
+        // Paphiopedilum: slipper pouch & petals
+        ctx.beginPath();
+        ctx.ellipse(-halfW * 0.55, -10, halfW * 0.45, 14, -0.25, 0, Math.PI * 2);
+        ctx.ellipse(halfW * 0.55, -10, halfW * 0.45, 14, 0.25, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(0, 12, halfW * 0.32, 26, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    } else if (specimen.shape === "oak") {
+        // Cerrus: elongated lobed leaf
+        ctx.beginPath();
+        ctx.ellipse(0, 0, halfW, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    } else {
+        // Nelumbo: broad lotus bloom/pad
+        ctx.beginPath();
+        ctx.ellipse(0, 0, halfW, 34, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
+
+    ctx.restore();
+}
+
 function renderGame() {
+    const specimen = SPECIMENS[state.specimenIndex];
+
     drawBackground();
+    drawSpecimen(specimen);
     drawMillimeterScale();
     drawCaliperJaw(caliper.jaw1X, true);
     drawCaliperJaw(caliper.jaw2X, false);
     drawMeasurementReadout();
 
-    // Level label
+    // Level & Specimen label
     ctx.fillStyle = "#d4af63";
     ctx.font = "bold 18px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(`Level ${state.currentLevel}`, 24, 20);
+    ctx.fillText(`Level ${state.currentLevel} — ${specimen.name} (${specimen.targetMm} mm)`, 24, 20);
 
     // Current aperture measurement
     const apertureMm = ((caliper.jaw2X - caliper.jaw1X) / caliper.pixelsPerMm).toFixed(2);
