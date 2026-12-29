@@ -25,6 +25,8 @@ const state = {
     lastSpawnTime: 0,
     animationId: null,
     score: 0,
+    correctCount: 0,
+    incorrectCount: 0,
     sortedCount: 0,
     targetSpecimens: 10,
     toleranceMm: 1.0,
@@ -163,6 +165,7 @@ function checkMeasurement() {
 
     if (diff <= state.toleranceMm) {
         state.score += 10;
+        state.correctCount += 1;
         state.sortedCount += 1;
         if (state.sortedCount >= state.graceSpecimens) {
             state.sporeContamination = true;
@@ -176,6 +179,7 @@ function checkMeasurement() {
             timer: 110
         };
     } else {
+        state.incorrectCount += 1;
         state.feedback = {
             text: `Incorrect! Off by ${diff.toFixed(2)} mm (Target: ${closest.targetMm} ±${state.toleranceMm} mm)`,
             color: "#e07b7b",
@@ -191,6 +195,8 @@ function startGame(level = state.currentLevel) {
     state.toleranceMm = level === 2 ? 0.5 : 1.0;
     state.tideCycleMs = level === 2 ? 12500 : 18000;
     state.sortedCount = 0;
+    state.correctCount = 0;
+    state.incorrectCount = 0;
     state.score = 0;
     state.sporeContamination = level >= 2;
     state.inGame = true;
@@ -531,43 +537,54 @@ function renderGame() {
     drawCaliperJaw(caliper.jaw2X, false);
     drawMeasurementReadout();
 
-    // Wing, Sorted Count & Score label
+    const elapsedSec = Math.floor((performance.now() - state.tideStartTime) / 1000);
+    const totalAttempts = state.correctCount + state.incorrectCount;
+    const accuracy = totalAttempts > 0 ? Math.round((state.correctCount / totalAttempts) * 100) : 100;
+
+    // Row 1 Left: Level, Quota, Score, Timer
     ctx.fillStyle = "#d4af63";
-    ctx.font = "bold 17px system-ui, sans-serif";
+    ctx.font = "bold 16px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(`${state.wingName}  |  ${state.sortedCount}/${state.targetSpecimens}  |  Score: ${state.score}`, 20, 20);
+    ctx.fillText(
+        `Lv ${state.currentLevel} (${state.wingName})  |  Quota: ${state.sortedCount}/${state.targetSpecimens}  |  Score: ${state.score}  |  Time: ${elapsedSec}s`,
+        18,
+        16
+    );
 
-    // Current aperture & tolerance
+    // Row 2 Left: Correct, Incorrect, Accuracy, Grace/Spore status
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.fillStyle = "#a8d5a2";
+    const statusText = !state.sporeContamination
+        ? `Grace: ${state.sortedCount}/${state.graceSpecimens}`
+        : "Spores Active";
+    ctx.fillText(
+        `Correct: ${state.correctCount}  |  Incorrect: ${state.incorrectCount}  |  Accuracy: ${accuracy}%  |  ${statusText}`,
+        18,
+        40
+    );
+
+    // Row 1 Right: Aperture & Tolerance
     const apertureMm = ((caliper.jaw2X - caliper.jaw1X) / caliper.pixelsPerMm).toFixed(2);
     ctx.fillStyle = "#e6efe6";
+    ctx.font = "bold 15px system-ui, sans-serif";
     ctx.textAlign = "right";
-    ctx.fillText(`Aperture: ${apertureMm} mm (±${state.toleranceMm} mm)`, canvas.width - 24, 20);
+    ctx.fillText(`Aperture: ${apertureMm} mm (±${state.toleranceMm} mm)`, canvas.width - 18, 16);
 
-    // Tide cycle indicator
+    // Row 2 Right: Tide direction & cycle timer
     const cycleSec = (state.tideCycleMs / 1000).toFixed(1).replace(/\.0$/, "");
     const tideSec = (state.tidePhase * (state.tideCycleMs / 1000)).toFixed(1);
     const tideDir = isFloodTide() ? "Flood →" : "Ebb ←";
     ctx.fillStyle = "#5ea3a0";
-    ctx.font = "14px system-ui, sans-serif";
-    ctx.fillText(`Tide: ${tideDir} (${tideSec}s / ${cycleSec}s)`, canvas.width - 24, 46);
-
-    // Grace calibration / Spore contamination status
-    ctx.textAlign = "left";
-    if (!state.sporeContamination) {
-        ctx.fillStyle = "#a8d5a2";
-        ctx.fillText(`Calibration Grace: ${state.sortedCount}/${state.graceSpecimens} (No Spores)`, 20, 46);
-    } else {
-        ctx.fillStyle = "#e0b36b";
-        ctx.fillText("Spore Contamination Active", 20, 46);
-    }
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText(`Tide: ${tideDir} (${tideSec}s / ${cycleSec}s)`, canvas.width - 18, 40);
 
     // Feedback banner
     if (state.feedback.timer > 0) {
         ctx.fillStyle = state.feedback.color;
         ctx.font = "bold 16px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(state.feedback.text, canvas.width / 2, 54);
+        ctx.fillText(state.feedback.text, canvas.width / 2, 68);
     }
 }
 
