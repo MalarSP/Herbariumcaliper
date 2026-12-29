@@ -19,7 +19,10 @@ const state = {
     soundEnabled: true,
     currentLevel: 1,
     specimenIndex: 0,
-    inGame: false
+    inGame: false,
+    activeSpecimens: [],
+    lastSpawnTime: 0,
+    animationId: null
 };
 
 const SPECIMENS = [
@@ -59,11 +62,44 @@ function showOverlay(overlay) {
     }
 }
 
+function spawnSpecimen() {
+    const template = SPECIMENS[state.specimenIndex % SPECIMENS.length];
+    state.specimenIndex++;
+    state.activeSpecimens.push({
+        ...template,
+        x: -70,
+        y: caliper.scaleY + 115,
+        speed: 1.5
+    });
+}
+
+function gameLoop(timestamp) {
+    if (!state.inGame) return;
+
+    if (timestamp - state.lastSpawnTime > 2600) {
+        spawnSpecimen();
+        state.lastSpawnTime = timestamp;
+    }
+
+    state.activeSpecimens.forEach((s) => {
+        s.x += s.speed;
+    });
+    state.activeSpecimens = state.activeSpecimens.filter((s) => s.x < canvas.width + 100);
+
+    renderGame();
+    state.animationId = requestAnimationFrame(gameLoop);
+}
+
 function startGame(level = state.currentLevel) {
     state.currentLevel = level;
     state.inGame = true;
+    state.activeSpecimens = [];
+    state.lastSpawnTime = performance.now();
+    spawnSpecimen();
     showOverlay(null);
-    renderGame();
+
+    if (state.animationId) cancelAnimationFrame(state.animationId);
+    state.animationId = requestAnimationFrame(gameLoop);
 }
 
 function toggleSound() {
@@ -248,9 +284,23 @@ function drawMeasurementReadout() {
     ctx.fillText(`${mm} mm`, midX, lineY - 21);
 }
 
+function drawGlassFlume() {
+    const flumeTop = caliper.scaleY + 65;
+    const flumeHeight = 100;
+
+    // Glass channel
+    ctx.fillStyle = "rgba(45, 95, 92, 0.28)";
+    ctx.fillRect(0, flumeTop, canvas.width, flumeHeight);
+
+    // Brass flume rails
+    ctx.fillStyle = "#b8924a";
+    ctx.fillRect(0, flumeTop - 3, canvas.width, 3);
+    ctx.fillRect(0, flumeTop + flumeHeight, canvas.width, 3);
+}
+
 function drawSpecimen(specimen) {
-    const centerX = (caliper.jaw1X + caliper.jaw2X) / 2;
-    const centerY = caliper.scaleY + 115;
+    const centerX = specimen.x;
+    const centerY = specimen.y;
     const widthPx = specimen.targetMm * caliper.pixelsPerMm;
     const halfW = widthPx / 2;
 
@@ -319,24 +369,36 @@ function drawSpecimen(specimen) {
     }
 
     ctx.restore();
+
+    // Clear visual identification tag
+    ctx.fillStyle = "rgba(17, 24, 18, 0.85)";
+    ctx.strokeStyle = "#b8924a";
+    ctx.lineWidth = 1;
+    ctx.fillRect(centerX - 64, centerY + 42, 128, 20);
+    ctx.strokeRect(centerX - 64, centerY + 42, 128, 20);
+
+    ctx.fillStyle = "#e6efe6";
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`${specimen.name} (${specimen.targetMm} mm)`, centerX, centerY + 52);
 }
 
 function renderGame() {
-    const specimen = SPECIMENS[state.specimenIndex];
-
     drawBackground();
-    drawSpecimen(specimen);
+    drawGlassFlume();
+    state.activeSpecimens.forEach(drawSpecimen);
     drawMillimeterScale();
     drawCaliperJaw(caliper.jaw1X, true);
     drawCaliperJaw(caliper.jaw2X, false);
     drawMeasurementReadout();
 
-    // Level & Specimen label
+    // Level label
     ctx.fillStyle = "#d4af63";
     ctx.font = "bold 18px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(`Level ${state.currentLevel} — ${specimen.name} (${specimen.targetMm} mm)`, 24, 20);
+    ctx.fillText(`Level ${state.currentLevel}`, 24, 20);
 
     // Current aperture measurement
     const apertureMm = ((caliper.jaw2X - caliper.jaw1X) / caliper.pixelsPerMm).toFixed(2);
