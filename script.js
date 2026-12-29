@@ -124,13 +124,13 @@ function checkMeasurement() {
         state.score += 10;
         state.activeSpecimens = state.activeSpecimens.filter((s) => s !== closest);
         state.feedback = {
-            text: `Accurate! ${closest.name}: ${apertureMm.toFixed(2)} mm (+10 pts)`,
+            text: `Correct! Sorted ${closest.name}: ${apertureMm.toFixed(2)} mm (+10 pts)`,
             color: "#7be088",
             timer: 100
         };
     } else {
         state.feedback = {
-            text: `Off by ${diff.toFixed(2)} mm (Target: ${closest.targetMm} ±${state.toleranceMm} mm)`,
+            text: `Incorrect! Off by ${diff.toFixed(2)} mm (Target: ${closest.targetMm} ±${state.toleranceMm} mm)`,
             color: "#e07b7b",
             timer: 100
         };
@@ -478,15 +478,17 @@ function getCanvasX(event) {
 }
 
 canvas.addEventListener("pointerdown", (event) => {
-    if (!state.inGame) return;
+    if (!state.inGame || event.button !== 0) return;
     const x = getCanvasX(event);
     const dist1 = Math.abs(x - caliper.jaw1X);
     const dist2 = Math.abs(x - caliper.jaw2X);
 
-    if (dist1 < 30 && dist1 <= dist2) {
+    if (dist1 < 25 && dist1 <= dist2) {
         caliper.dragging = "jaw1";
-    } else if (dist2 < 30) {
+    } else if (dist2 < 25) {
         caliper.dragging = "jaw2";
+    } else {
+        checkMeasurement();
     }
 });
 
